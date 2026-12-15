@@ -25,6 +25,12 @@ data = {
 }
 
 resp = requests.post(token_url, headers=headers, data=data)
+
+if not resp.ok:
+    error = resp.json()
+    print("Spotify authentication failed:", error.get("error"))
+    print("Description:", error.get("error_description"))
+
 resp.raise_for_status()
 access_token = resp.json()["access_token"]
 
