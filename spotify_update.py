@@ -159,3 +159,75 @@ with open("alltime_minutes.json", "w") as f:
     json.dump(total_minutes_alltime, f, indent=4)
 
 print(f"Updated all-time summary with {len(summary_alltime)} artists.")
+
+
+# --- Step 10: Retrieve top artist images ---
+
+image_cache_file = "artist_images.json"
+
+# Load previously retrieved artist images
+if os.path.isfile(image_cache_file):
+    with open(image_cache_file, "r") as f:
+        artist_images = json.load(f)
+else:
+    artist_images = {}
+
+# Identify unique artists across both top 10 lists
+top_artists = {
+    artist["artist"]
+    for artist in summary[:10] + summary_alltime[:10]
+}
+
+# Build artist name-to-ID lookup from listening history
+artist_ids = {}
+
+for item in all_history:
+    for artist in item["track"]["artists"]:
+        if artist.get("id"):
+            artist_ids[artist["name"]] = artist["id"]
+
+# Retrieve images for top artists
+for name in sorted(top_artists):
+
+    artist_id = artist_ids.get(name)
+
+    if not artist_id:
+        continue
+
+    # Skip artists whose images are already cached
+    if artist_id in artist_images:
+        continue
+
+    url = f"https://api.spotify.com/v1/artists/{artist_id}"
+
+    try:
+        response = requests.get(
+            url,
+            headers={"Authorization": f"Bearer {access_token}"},
+            timeout=15
+        )
+
+        response.raise_for_status()
+        artist_data = response.json()
+        images = artist_data.get("images", [])
+
+        if images:
+            artist_images[artist_id] = {
+                "artist": name,
+                "image": images[-1]["url"],
+                "spotify_url": artist_data["external_urls"]["spotify"]
+            }
+
+            print(f"Retrieved image for {name}")
+
+    except requests.RequestException as e:
+        print(f"Could not retrieve image for {name}: {e}")
+
+        if response.status_code == 429:
+            break
+
+# Save image cache
+with open(image_cache_file, "w") as f:
+    json.dump(artist_images, f, indent=4)
+
+print(f"Artist image cache contains {len(artist_images)} artists.")
